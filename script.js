@@ -23,6 +23,7 @@ const SERVICES_SEED = [
   { name: "Pencil Braids",         images: ["KP1.jpg","KP2.jpg","KP3.jpg"] },
   { name: "Marley Braids",  images: ["MB1.jpg","MB2.jpg","MB3.jpg"] },
   { name: "Kora Twists",     images: ["KT1.jpg","KT2.jpg","KT3.jpg"] },
+  { name: "Fluffy Twists Long",     images: ["FTL1.jpg","FTL2.jpg","FTL3.jpg"] },
   { name: "Mini Knotless PonyTail Braids",     images: ["MKPTB1.jpg","MKPTB2.jpg","MKPTB3.jpg","MKPTB4.jpg"] },
   { name: "Nubi Ultra Braids",     images: ["NUBI_U1.jpg","NUBI_U2.jpg","NUBI_U3.jpg"] },
   { name: "Ombre Passion Twists",     images: ["OPT1.jpg","OPT2.jpg","OPT3.jpg"] },
@@ -31,6 +32,7 @@ const SERVICES_SEED = [
   { name: "Invisible Twists",     images: ["precious1.jpg","precious2.jpg","precious3.jpg"] },
   { name: "Reverse / 3D Twists",     images: ["RT1.jpg","RT2.jpg","RT3.jpg","RT4.jpg"] },
   { name: "Samoa Braids",     images: ["SB1.jpg","SB2.jpg","SB3.jpg"] },
+  { name: "Dinka Twists With Extensions",     images: ["DTE1.jpg","DTE2.jpg"] },
   { name: "Twists with Extensions",     images: ["TWISTE1.jpg","TWISTE2.jpg","TWISTE3.jpg","TWISTE4.jpg","TWISTE5.jpg","TWISTE6.jpg","TWISTE7.jpg","TWISTE8.jpg","TWISTE9.jpg"] },
   { name: "Zazzi Braids",     images: ["ZB1.jpg","ZB2.jpg","ZB3.jpg","ZB4.jpg","ZB5.jpg","ZB6.jpg"] },
   { name: "Afro Puffy Textured Curls",     images: ["Puffy1.jpg","Puffy2.jpg","Puffy3.jpg"] },
@@ -83,6 +85,9 @@ const SERVICES_SEED = [
   { name: "Styling",     images: ["S1.jpg","S3.jpg","S4.jpg","S5.jpg","S6.jpg","S7.jpg","S8.jpg","S9.jpg","S10.jpg","S11.jpg","S12.jpg","S13.jpg","S14.jpg"] },
   { name: "Bridal Styling",     images: ["B1.jpg","B2.jpg","B3.jpg","B4.jpg","B5.jpg","B6.jpg"] },
   { name: "Shingling",     images: ["SHIN1.jpg","SHIN2.jpg","SHIN3.jpg"] },
+  { name: "Afro Bulk Wig",     images: ["AFROWIG1.jpg","AFROWIG2.jpg","AFROWIG3.jpg","AFROWIG4.jpg","AFROWIG5.jpg"] },
+  { name: "Carribean Curl Wig",     images: ["CCW1.jpg","CCW2.jpg","CCW3.jpg"] },
+  { name: "Sleeking with Ponytails",     images: ["STP1.jpg","STP2.jpg","STP3.jpg"] },
 ];
 const SERVICES = SERVICES_SEED.slice();
 /*for (let n = SERVICES.length + 1; n <= 63; n++) {
