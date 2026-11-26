@@ -91,76 +91,113 @@ const SERVICES = SERVICES_SEED.slice();
 /* --------------------------------------------------------- */
 
 
+/* ---------------- Timing & look (edit freely) ---------------- */
+const T_OVERVIEW = 2800;   // ms the mosaic of all a service's photos stays on screen
+const T_PHOTO    = 4200;   // ms each full-screen photo stays on screen
+const BREAK_MS   = 650;    // ms the photo shrinks back into the mosaic between two photos
+const TITLE_POS  = 'left'; // 'left' (lower-left, keeps faces clear) or 'center' (like the video)
+
 const stage=document.getElementById('stage'),view=document.getElementById('view'),
 svcLabel=document.getElementById('svcLabel'),phaseLabel=document.getElementById('phaseLabel'),playBtn=document.getElementById('play'),mark=document.querySelector('.mark');
+stage.classList.add('dark');
+
 const TIMELINE=[{type:'intro'}],serviceStart=[];
 SERVICES.forEach((svc,s)=>{serviceStart[s]=TIMELINE.length;TIMELINE.push({type:'service',s,f:null});svc.images.forEach((_,f)=>TIMELINE.push({type:'service',s,f}));});
 const CLOSING=TIMELINE.length;TIMELINE.push({type:'closing'});
-let step=0,kind=null,curSvc=-1,playing=true,timer=null;
+let step=0,kind=null,curSvc=-1,shownF=null,playing=true,timer=null;
 const HUES=[28,350,210,40,300];
+const ENTRIES=['l','r','t','b','x'];   /* how the tiles fly in, cycled per service */
 
-/* Five transition styles, cycled per service (or set  style: 0-4  on a service to pick one). */
-const STYLES=[
- {name:'Rise & grow',enter:'rise',focus:'grow'},
- {name:'Wipe & filmstrip',enter:'wipe',focus:'film'},
- {name:'Blur-in & curtain',enter:'zoom',focus:'curtain'},
- {name:'Flip & crossfade',enter:'flip',focus:'fade'},
- {name:'Drop & iris',enter:'drop',focus:'iris'}
-];
-const styleOf=svc=>STYLES[(svc.style!=null?svc.style:SERVICES.indexOf(svc))%STYLES.length];
-const SHOWN={iris:'circle(150% at 50% 50%)'};
-function rectFor(k,n,f,fx){
-  const shown=SHOWN[fx]||'inset(0)';
-  if(f===null){const gap=1.2,w=(90-gap*(n-1))/n;return{left:5+k*(w+gap),top:3,width:w,height:76,op:1,z:1,clip:shown};}
-  if(fx==='grow'){
-    if(k===f)return{left:27,top:0,width:46,height:100,op:1,z:2,clip:shown};
-    const left=k<f,c=left?f:n-1-f,tw=Math.min(12,(23-(c-1))/c),th=Math.min(60,tw*2.6),idx=left?k:k-f-1;
-    return{left:left?3+idx*(tw+1):97-(c-idx)*(tw+1)+1,top:(100-th)/2,width:tw,height:th,op:.55,z:1,clip:shown};
-  }
-  if(fx==='film'){ /* whole row pans sideways so the current photo sits centred */
-    const tw=20,gap=2.5,th=62;
-    if(k===f)return{left:30,top:2,width:40,height:96,op:1,z:2,clip:shown};
-    return{left:k<f?30-(f-k)*(tw+gap):70+gap+(k-f-1)*(tw+gap),top:(100-th)/2,width:tw,height:th,op:.55,z:1,clip:shown};
-  }
-  const w=fx==='fade'?56:50,base={left:(100-w)/2,top:0,width:w,height:100,z:k+1};
-  if(fx==='fade')return{...base,op:k===f?1:0,clip:shown};
-  /* curtain: next photo wipes in from the right; iris: it opens from the centre */
-  const hidden=fx==='iris'?'circle(0% at 50% 50%)':'inset(0 0 0 100%)';
-  return{...base,op:1,clip:k>f?hidden:shown};
+/* ---------- Mosaic layouts: rows/columns of tiles that fill the whole screen ---------- */
+function rowsLayout(counts){const R=[],h=100/counts.length;
+  counts.forEach((c,r)=>{for(let i=0;i<c;i++)R.push({l:i*100/c,t:r*h,w:100/c,h:h});});return R;}
+function colsLayout(counts){const R=[],w=100/counts.length;
+  counts.forEach((c,k)=>{for(let i=0;i<c;i++)R.push({l:k*w,t:i*100/c,w:w,h:100/c});});return R;}
+function balanced(n){const rows=Math.max(2,Math.round(Math.sqrt(n/1.78))),base=Math.floor(n/rows),extra=n%rows,a=[];
+  for(let r=0;r<rows;r++)a.push(base+(r<extra?1:0));return a;}
+function mosaicRects(n,v){
+  if(n===1)return[{l:0,t:0,w:100,h:100}];
+  const T={
+    2:[()=>rowsLayout([2]),()=>rowsLayout([1,1])],
+    3:[()=>colsLayout([1,2]),()=>rowsLayout([3]),()=>rowsLayout([1,2])],
+    4:[()=>rowsLayout([2,2]),()=>colsLayout([1,3]),()=>rowsLayout([1,3])],
+    5:[()=>rowsLayout([2,3]),()=>rowsLayout([3,2]),()=>colsLayout([2,3])]
+  }[n];
+  if(T)return T[v%T.length]();
+  const c=balanced(n);if(v%2)c.reverse();return rowsLayout(c);
 }
-function buildService(svc){
-  const st=styleOf(svc),wrap=document.createElement('div');wrap.className='service pre e-'+st.enter;
+
+/* ---------- Building one service ---------- */
+function buildService(svc,s){
+  const wrap=document.createElement('div');wrap.className='service pre d-'+ENTRIES[s%ENTRIES.length];
   svc.images.forEach((file,k)=>{
-    const p=document.createElement('div');p.className='photo';p.style.transitionDelay=(k*180)+'ms';
+    const p=document.createElement('div');p.className='photo';p.style.transitionDelay=(k*140)+'ms';
     const h=HUES[k%HUES.length];
-    p.innerHTML='<div class="ph"><i style="background:linear-gradient(150deg,hsl('+h+' 30% 88%),hsl('+h+' 35% 72%))"></i><img src="images/'+file+'" alt="" onerror="this.style.display=\'none\'"></div><span class="tag">Photo '+(k+1)+'</span>';
+    p.innerHTML='<div class="ph"><i style="background:linear-gradient(150deg,hsl('+h+' 30% 30%),hsl('+h+' 35% 16%))"></i>'+
+      '<div class="bgb" style="background-image:url(\'images/'+file+'\')"></div>'+
+      '<img src="images/'+file+'" alt="" onerror="this.style.display=\'none\'"></div>';
+    p.querySelector('img').onload=()=>fit(p,p.classList.contains('full'));
     wrap.appendChild(p);
   });
-  const bar=document.createElement('div');bar.className='bar';bar.textContent=svc.name;wrap.appendChild(bar);
+  wrap.insertAdjacentHTML('beforeend','<div class="leak"></div><div class="title '+TITLE_POS+'"><div class="t-sub"></div><div class="t-main"></div><div class="t-bar"></div></div>');
   view.innerHTML='';view.appendChild(wrap);
+  shownF=null;
 }
-function layout(svc,f){
-  const n=svc.images.length,fx=styleOf(svc).focus;
+
+/* Portrait photos: shown whole (centred over a blurred copy of themselves) instead of cropped to 16:9. */
+function fit(el,full){
+  const img=el.querySelector('img'),bg=el.querySelector('.bgb');if(!img||!bg)return;
+  const W=stage.clientWidth,H=stage.clientHeight,a=img.naturalWidth?img.naturalWidth/img.naturalHeight:0;
+  if(full&&a&&a<(W/H)*0.8){
+    const w=H*a;img.style.left=(W-w)/2+'px';img.style.top='0px';img.style.width=w+'px';img.style.height=H+'px';bg.style.opacity=1;
+  }else{
+    img.style.left='0%';img.style.top='0%';img.style.width='100%';img.style.height='100%';bg.style.opacity=0;
+  }
+}
+function fitAll(){view.querySelectorAll('.photo').forEach(el=>fit(el,el.classList.contains('full')));}
+window.addEventListener('resize',fitAll);
+
+function layout(svc,s,f,init){
+  const n=svc.images.length,R=mosaicRects(n,s);
   [...view.querySelectorAll('.photo')].forEach((el,k)=>{
-    const r=rectFor(k,n,f,fx);
-    if(f!==null)el.style.transitionDelay='0ms';
-    el.style.left=r.left+'%';el.style.top=r.top+'%';el.style.width=r.width+'%';el.style.height=r.height+'%';
-    el.style.opacity=r.op;el.style.zIndex=r.z;el.style.clipPath=r.clip;
-    el.classList.toggle('focus',f===k);
-    el.querySelector('.tag').style.display=f===k?'none':'';
+    const full=f===k,r=full?{l:0,t:0,w:100,h:100}:R[k];
+    if(!init)el.style.transitionDelay='0ms';
+    el.style.left=r.l+'%';el.style.top=r.t+'%';el.style.width=r.w+'%';el.style.height=r.h+'%';
+    el.style.zIndex=full?5:1;
+    el.classList.toggle('full',full);el.classList.toggle('focus',full);
+    fit(el,full);
+    if(!init){el.classList.remove('mv');void el.offsetWidth;el.classList.add('mv');}   /* motion blur while it slides */
   });
-  stage.classList.toggle('dark',f!==null);
+  if(!init)flash();
 }
+function flash(){const l=view.querySelector('.leak');if(!l)return;l.classList.remove('go');void l.offsetWidth;l.classList.add('go');}
+function showTitle(svc,f){
+  const t=view.querySelector('.title');if(!t)return;
+  const n=svc.images.length;
+  t.querySelector('.t-sub').textContent=f===null?(n+(n===1?' photo':' photos')):('Photo '+(f+1)+' of '+n);
+  t.querySelector('.t-main').textContent=svc.name.replace(/\s+/g,' ');
+  t.classList.remove('go');void t.offsetWidth;t.classList.add('go');
+}
+function hideTitle(){const t=view.querySelector('.title');if(t)t.classList.remove('go');}
+
+/* Moving between photos of one service: shrink back into the mosaic, then the next photo grows full-screen. */
+function goPhoto(item){
+  const svc=SERVICES[item.s],mine=step;
+  if(item.f===shownF)return;
+  if(item.f!==null&&shownF!==null){
+    hideTitle();layout(svc,item.s,null);shownF=null;
+    setTimeout(()=>{if(mine!==step)return;shownF=item.f;layout(svc,item.s,item.f);showTitle(svc,item.f);},BREAK_MS);
+  }else{
+    shownF=item.f;layout(svc,item.s,item.f);
+    item.f===null?showTitle(svc,null):showTitle(svc,item.f);
+  }
+}
+
 function setLogo(){
   if(!mark)return;
   if(!LOGO){mark.textContent='Afros & Mo.';return;}
   const img=new Image();
-  img.onload=()=>{
-    mark.textContent='';
-    img.alt='Afros & Mo.';
-    img.className='logo';
-    mark.appendChild(img);
-  };
+  img.onload=()=>{mark.textContent='';img.alt='Afros & Mo.';img.className='logo';mark.appendChild(img);};
   img.onerror=()=>{mark.textContent='Afros & Mo.';};
   img.src=LOGO;
 }
@@ -175,43 +212,46 @@ function panel(item){
     view.innerHTML='<div class="panel video-panel"><video class="closing-video" autoplay muted playsinline loop src="'+VIDEO+'" aria-label="Afros & Mo. closing video"></video></div>';
     const video=view.querySelector('video');
     if(video){
-      video.onended=()=>{if(LOOP){go(0);} else {stage.classList.add('dark');}};
+      video.onended=()=>{if(LOOP){go(0);}};
       video.onerror=()=>{videoFailed=true;panel(item);};
       syncClosingVideo();
     }
-    stage.classList.add('dark');
     return;
   }
-  view.innerHTML='<div class="panel'+(c?' dark':'')+'">'+(c?'<h1>Afros &amp; Mo.</h1><p>Natural hair care &amp; academy — Kampala</p>'
+  view.innerHTML='<div class="panel dark">'+(c?'<h1>Afros &amp; Mo.</h1><p>Natural hair care &amp; academy — Kampala</p>'
    :'<h1>Welcome to Afros &amp; Mo.</h1><p>Uganda\'s leading natural hair salon.</p>')+'</div>';
-  stage.classList.toggle('dark',c);
   if(!c&&WELCOME_BG){
     const im=new Image(),mine=step;
     im.onload=()=>{const p=view.querySelector('.panel');if(mine!==step||!p)return;
       p.classList.add('hasbg');
-      p.style.backgroundImage='linear-gradient(rgba(11,26,56,.42),rgba(11,26,56,.58)),url("'+WELCOME_BG+'")';
-      stage.classList.add('dark');};
+      p.style.backgroundImage='linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.6)),url("'+WELCOME_BG+'")';};
     im.src=WELCOME_BG;
   }
 }
 function hud(item){
-  if(item.type==='service'){svcLabel.textContent='Service '+(item.s+1)+' / '+SERVICES.length+' · '+styleOf(SERVICES[item.s]).name;
+  if(item.type==='service'){svcLabel.textContent='Service '+(item.s+1)+' / '+SERVICES.length;
     phaseLabel.textContent=item.f===null?'All photos':'Photo '+(item.f+1)+' of '+SERVICES[item.s].images.length;}
   else{svcLabel.textContent=item.type==='intro'?'Introduction':'Closing';phaseLabel.textContent='';}
 }
 function render(){
   const item=TIMELINE[step];hud(item);
-  if(item.type==='service'&&kind==='service'&&curSvc===item.s){layout(SERVICES[item.s],item.f);return;}
+  if(item.type==='service'&&kind==='service'&&curSvc===item.s){goPhoto(item);return;}
   view.style.opacity=0;
   const mine=step;
   setTimeout(()=>{
     if(mine!==step)return;
     if(item.type==='service'){
-      stage.classList.remove('dark');buildService(SERVICES[item.s]);layout(SERVICES[item.s],item.f);
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{const w=view.querySelector('.service');if(!w)return;w.classList.remove('pre');w.querySelector('.bar').classList.add('in');}));
+      const svc=SERVICES[item.s];
+      buildService(svc,item.s);layout(svc,item.s,null,true);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        const w=view.querySelector('.service');if(!w)return;
+        w.classList.remove('pre');flash();
+        if(item.f===null)showTitle(svc,null);
+        else setTimeout(()=>{if(mine===step)goPhoto(item);},950);   /* jumped straight to a photo: let the mosaic land first */
+      }));
     }else panel(item);
     view.style.opacity=1;
-  },450);
+  },300);
   kind=item.type;curSvc=item.type==='service'?item.s:-1;
 }
 function go(n){step=Math.max(0,Math.min(TIMELINE.length-1,n));render();reset();}
@@ -242,7 +282,7 @@ function prevSvc(){
   go(serviceStart[s]);
 }
 function reset(){clearTimeout(timer);if(!playing)return;const c=TIMELINE[step];
-  timer=setTimeout(next,c.type==='service'&&c.f===null?3600:c.type==='service'?8200:4500);}
+  timer=setTimeout(next,c.type==='service'&&c.f===null?T_OVERVIEW:c.type==='service'?T_PHOTO:4500);}
 document.getElementById('zNext').onclick=next;document.getElementById('zPrev').onclick=prev;
 document.getElementById('nextStep').onclick=next;document.getElementById('prevStep').onclick=prev;
 document.getElementById('nextSvc').onclick=nextSvc;document.getElementById('prevSvc').onclick=prevSvc;
@@ -250,7 +290,8 @@ playBtn.onclick=()=>{playing=!playing;playBtn.textContent=playing?'❚❚':'▶'
 document.getElementById('jumpForm').onsubmit=e=>{e.preventDefault();const n=parseInt(document.getElementById('jumpInput').value,10);if(n>=1&&n<=SERVICES.length)go(serviceStart[n-1]);};
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
-  if(e.key==='ArrowRight')next();if(e.key==='ArrowLeft')prev();
+  if(e.key==='ArrowRight')next();
+  if(e.key==='ArrowLeft')prev();
   if(e.key===' '){e.preventDefault();playBtn.click();}
   if(e.key==='f')document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
 });
