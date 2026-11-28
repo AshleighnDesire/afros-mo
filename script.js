@@ -98,8 +98,8 @@ const SERVICES = SERVICES_SEED.slice();
 
 /* ---------------- Timing & look (edit freely) ---------------- */
 const T_OVERVIEW = 2800;   // ms the mosaic of all a service's photos stays on screen
-const T_PHOTO    = 4200;   // ms each full-screen photo stays on screen
-const BREAK_MS   = 650;    // ms the photo shrinks back into the mosaic between two photos
+const T_PHOTO    = 9000;   // ms each full-screen photo stays on screen
+const BREAK_MS   = 950;    // ms the photo shrinks back into the mosaic between two photos
 const TITLE_POS  = 'left'; // 'left' (lower-left, keeps faces clear) or 'center' (like the video)
 
 const stage=document.getElementById('stage'),view=document.getElementById('view'),
@@ -109,7 +109,7 @@ stage.classList.add('dark');
 const TIMELINE=[{type:'intro'}],serviceStart=[];
 SERVICES.forEach((svc,s)=>{serviceStart[s]=TIMELINE.length;TIMELINE.push({type:'service',s,f:null});svc.images.forEach((_,f)=>TIMELINE.push({type:'service',s,f}));});
 const CLOSING=TIMELINE.length;TIMELINE.push({type:'closing'});
-let step=0,kind=null,curSvc=-1,shownF=null,playing=true,timer=null;
+let step=0,kind=null,curSvc=-1,shownF=null,playing=true,timer=null,photoEntryDelay=0;
 const HUES=[28,350,210,40,300];
 const ENTRIES=['l','r','t','b','x'];   /* how the tiles fly in, cycled per service */
 
@@ -190,9 +190,11 @@ function goPhoto(item){
   const svc=SERVICES[item.s],mine=step;
   if(item.f===shownF)return;
   if(item.f!==null&&shownF!==null){
+    photoEntryDelay=BREAK_MS*2;
     hideTitle();layout(svc,item.s,null);shownF=null;
     setTimeout(()=>{if(mine!==step)return;shownF=item.f;layout(svc,item.s,item.f);showTitle(svc,item.f);},BREAK_MS);
   }else{
+    photoEntryDelay=item.f===null?0:BREAK_MS;
     shownF=item.f;layout(svc,item.s,item.f);
     item.f===null?showTitle(svc,null):showTitle(svc,item.f);
   }
@@ -252,7 +254,7 @@ function render(){
         const w=view.querySelector('.service');if(!w)return;
         w.classList.remove('pre');flash();
         if(item.f===null)showTitle(svc,null);
-        else setTimeout(()=>{if(mine===step)goPhoto(item);},950);   /* jumped straight to a photo: let the mosaic land first */
+        else setTimeout(()=>{if(mine===step){goPhoto(item);reset();}},950);   /* jumped straight to a photo: let the mosaic land first */
       }));
     }else panel(item);
     view.style.opacity=1;
@@ -286,8 +288,8 @@ function prevSvc(){
   }
   go(serviceStart[s]);
 }
-function reset(){clearTimeout(timer);if(!playing)return;const c=TIMELINE[step];
-  timer=setTimeout(next,c.type==='service'&&c.f===null?T_OVERVIEW:c.type==='service'?T_PHOTO:4500);}
+function reset(){clearTimeout(timer);const entryDelay=photoEntryDelay;photoEntryDelay=0;if(!playing)return;const c=TIMELINE[step];
+  timer=setTimeout(next,c.type==='service'&&c.f===null?T_OVERVIEW:c.type==='service'?T_PHOTO+entryDelay:4500);}
 document.getElementById('zNext').onclick=next;document.getElementById('zPrev').onclick=prev;
 document.getElementById('nextStep').onclick=next;document.getElementById('prevStep').onclick=prev;
 document.getElementById('nextSvc').onclick=nextSvc;document.getElementById('prevSvc').onclick=prevSvc;
