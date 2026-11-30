@@ -1,13 +1,7 @@
 
 const WELCOME_BG='images/welcome.jpg';
-
-/* Loop the whole show forever (true) or stop on the closing screen (false). */
 const LOOP=true;
-
-/* Logo shown in the top-right corner of every screen. Save your logo as images/logo.png (a transparent PNG works best), or change the name here. If the file is missing, the text "Afros & Mo." is shown instead. */
 const LOGO='images/logo.png';
-
-/* Closing screen video: plays at the end of the show in place of the closing card. Save it as images/outro.mp4 (H.264 MP4), or change the name. Set to '' to use the plain "Afros & Mo." closing card instead. If the file is missing, the card is shown automatically. */
 const VIDEO='images/outro.mp4';
 let videoFailed=false;const useVid=()=>!!VIDEO&&!videoFailed;
 
@@ -85,31 +79,50 @@ const SERVICES_SEED = [
   { name: "Styling",     images: ["S1.jpg","S3.jpg","S4.jpg","S5.jpg","S6.jpg","S7.jpg","S8.jpg","S9.jpg","S10.jpg","S11.jpg","S12.jpg","S13.jpg","S14.jpg"] },
   { name: "Bridal Styling",     images: ["B1.jpg","B2.jpg","B3.jpg","B4.jpg","B5.jpg","B6.jpg"] },
   { name: "Shingling",     images: ["SHIN1.jpg","SHIN2.jpg","SHIN3.jpg"] },
+  
+];
+
+const NAILS_SEED = [
+  { name: "Gel Inspo 1",   images: ["nail1.jpg","nail2.jpg","nail3.jpg"] },
+  { name: "Gel Inspo 2",    images: ["nail4.jpg","nail5.jpg","nail6.jpg"] },
+  { name: "Gel Inspo 3",       images: ["nail7.jpg","nail8.jpg","nail9.jpg"] },
+];
+
+const WIGS_SEED = [
   { name: "Afro Bulk Wig",     images: ["AFROWIG1.jpg","AFROWIG2.jpg","AFROWIG3.jpg","AFROWIG4.jpg","AFROWIG5.jpg"] },
   { name: "Carribean Curl Wig",     images: ["CCW1.jpg","CCW2.jpg","CCW3.jpg"] },
   { name: "Sleeking with Ponytails",     images: ["STP1.jpg","STP2.jpg","STP3.jpg"] },
 ];
-const SERVICES = SERVICES_SEED.slice();
-/*for (let n = SERVICES.length + 1; n <= 63; n++) {
-  SERVICES.push({ name: "Service " + n, images: ["img-1.jpg","img-2.jpg","img-3.jpg"] });
-}
-/* --------------------------------------------------------- */
 
+
+const SECTIONS = [
+  { name:"Hair Gallery",  sub:"Braiding · Natural Styles · Locs · Crochets · Kids Styles", folder:"images/",       accent:"#E0102F", bg:"images/section-hair.jpg",  services:SERVICES_SEED },
+  { name:"Nails Gallery", sub:"Manicures · Pedicures · Nail art",         folder:"images/nails/", accent:"#FF5FA2", bg:"images/section-nails.jpg", services:NAILS_SEED },
+  { name:"Wigs & Ponytails", sub:"Wigs · Ponytails · Clip-ins", folder:"images/wigs/", accent:"#ff9a5f", bg:"images/section-wigs.jpg", services:WIGS_SEED }
+].filter(sec=>sec.services.length);
+const SERVICES=[];
+SECTIONS.forEach((sec,i)=>sec.services.forEach(svc=>SERVICES.push({...svc,sec:i,secName:sec.name,folder:sec.folder,accent:sec.accent})));
 
 /* ---------------- Timing & look (edit freely) ---------------- */
 const T_OVERVIEW = 2800;   // ms the mosaic of all a service's photos stays on screen
-const T_PHOTO    = 9000;   // ms each full-screen photo stays on screen
-const BREAK_MS   = 950;    // ms the photo shrinks back into the mosaic between two photos
+const T_PHOTO    = 10000;  // ms each full-screen photo stays on screen
+const BREAK_MS   = 650;    // ms the photo shrinks back into the mosaic between two photos
 const TITLE_POS  = 'left'; // 'left' (lower-left, keeps faces clear) or 'center' (like the video)
 
 const stage=document.getElementById('stage'),view=document.getElementById('view'),
 svcLabel=document.getElementById('svcLabel'),phaseLabel=document.getElementById('phaseLabel'),playBtn=document.getElementById('play'),mark=document.querySelector('.mark');
 stage.classList.add('dark');
 
-const TIMELINE=[{type:'intro'}],serviceStart=[];
-SERVICES.forEach((svc,s)=>{serviceStart[s]=TIMELINE.length;TIMELINE.push({type:'service',s,f:null});svc.images.forEach((_,f)=>TIMELINE.push({type:'service',s,f}));});
+const TIMELINE=[{type:'intro'}],serviceStart=[],entry=[],MULTI=SECTIONS.length>1;
+SERVICES.forEach((svc,s)=>{
+  const first=s===0||SERVICES[s-1].sec!==svc.sec;
+  entry[s]=TIMELINE.length;                                   /* where "next/previous service" lands (the section card, if there is one) */
+  if(MULTI&&first)TIMELINE.push({type:'section',sec:svc.sec,s});
+  serviceStart[s]=TIMELINE.length;
+  TIMELINE.push({type:'service',s,f:null});svc.images.forEach((_,f)=>TIMELINE.push({type:'service',s,f}));
+});
 const CLOSING=TIMELINE.length;TIMELINE.push({type:'closing'});
-let step=0,kind=null,curSvc=-1,shownF=null,playing=true,timer=null,photoEntryDelay=0;
+let step=0,kind=null,curSvc=-1,shownF=null,playing=true,timer=null;
 const HUES=[28,350,210,40,300];
 const ENTRIES=['l','r','t','b','x'];   /* how the tiles fly in, cycled per service */
 
@@ -135,12 +148,13 @@ function mosaicRects(n,v){
 /* ---------- Building one service ---------- */
 function buildService(svc,s){
   const wrap=document.createElement('div');wrap.className='service pre d-'+ENTRIES[s%ENTRIES.length];
+  wrap.style.setProperty('--hot',svc.accent);
   svc.images.forEach((file,k)=>{
     const p=document.createElement('div');p.className='photo';p.style.transitionDelay=(k*140)+'ms';
     const h=HUES[k%HUES.length];
     p.innerHTML='<div class="ph"><i style="background:linear-gradient(150deg,hsl('+h+' 30% 30%),hsl('+h+' 35% 16%))"></i>'+
-      '<div class="bgb" style="background-image:url(\'images/'+file+'\')"></div>'+
-      '<img src="images/'+file+'" alt="" onerror="this.style.display=\'none\'"></div>';
+      '<div class="bgb" style="background-image:url(\''+svc.folder+file+'\')"></div>'+
+      '<img src="'+svc.folder+file+'" alt="" onerror="this.style.display=\'none\'"></div>';
     p.querySelector('img').onload=()=>fit(p,p.classList.contains('full'));
     wrap.appendChild(p);
   });
@@ -179,7 +193,7 @@ function flash(){const l=view.querySelector('.leak');if(!l)return;l.classList.re
 function showTitle(svc,f){
   const t=view.querySelector('.title');if(!t)return;
   const n=svc.images.length;
-  t.querySelector('.t-sub').textContent=f===null?(n+(n===1?' photo':' photos')):('Photo '+(f+1)+' of '+n);
+  t.querySelector('.t-sub').textContent=(MULTI?svc.secName+' · ':'')+(f===null?(n+(n===1?' photo':' photos')):('Photo '+(f+1)+' of '+n));
   t.querySelector('.t-main').textContent=svc.name.replace(/\s+/g,' ');
   t.classList.remove('go');void t.offsetWidth;t.classList.add('go');
 }
@@ -190,11 +204,9 @@ function goPhoto(item){
   const svc=SERVICES[item.s],mine=step;
   if(item.f===shownF)return;
   if(item.f!==null&&shownF!==null){
-    photoEntryDelay=BREAK_MS*2;
     hideTitle();layout(svc,item.s,null);shownF=null;
     setTimeout(()=>{if(mine!==step)return;shownF=item.f;layout(svc,item.s,item.f);showTitle(svc,item.f);},BREAK_MS);
   }else{
-    photoEntryDelay=item.f===null?0:BREAK_MS;
     shownF=item.f;layout(svc,item.s,item.f);
     item.f===null?showTitle(svc,null):showTitle(svc,item.f);
   }
@@ -214,6 +226,15 @@ function syncClosingVideo(){
   if(playing){video.play().catch(()=>{});}else{video.pause();}
 }
 function panel(item){
+  if(item.type==='section'){                       /* section title card, e.g. "Nails" */
+    const sec=SECTIONS[item.sec],n=SERVICES.filter(x=>x.sec===item.sec).length,mine=step;
+    view.innerHTML='<div class="panel dark sect" style="--hot:'+sec.accent+'"><div class="s-sub">'+n+(n===1?' service':' services')+'</div><h1>'+sec.name+'</h1><div class="s-bar"></div><p>'+sec.sub+'</p></div>';
+    if(sec.bg){const im=new Image();
+      im.onload=()=>{const p=view.querySelector('.panel');if(mine!==step||!p)return;p.classList.add('hasbg');
+        p.style.backgroundImage='linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.65)),url("'+sec.bg+'")';};
+      im.src=sec.bg;}
+    return;
+  }
   const c=item.type==='closing';
   if(c&&useVid()){
     view.innerHTML='<div class="panel video-panel"><video class="closing-video" autoplay muted playsinline loop src="'+VIDEO+'" aria-label="Afros & Mo. closing video"></video></div>';
@@ -238,7 +259,7 @@ function panel(item){
 function hud(item){
   if(item.type==='service'){svcLabel.textContent='Service '+(item.s+1)+' / '+SERVICES.length;
     phaseLabel.textContent=item.f===null?'All photos':'Photo '+(item.f+1)+' of '+SERVICES[item.s].images.length;}
-  else{svcLabel.textContent=item.type==='intro'?'Introduction':'Closing';phaseLabel.textContent='';}
+  else{svcLabel.textContent=item.type==='intro'?'Introduction':item.type==='section'?'Section · '+SECTIONS[item.sec].name:'Closing';phaseLabel.textContent='';}
 }
 function render(){
   const item=TIMELINE[step];hud(item);
@@ -254,7 +275,7 @@ function render(){
         const w=view.querySelector('.service');if(!w)return;
         w.classList.remove('pre');flash();
         if(item.f===null)showTitle(svc,null);
-        else setTimeout(()=>{if(mine===step){goPhoto(item);reset();}},950);   /* jumped straight to a photo: let the mosaic land first */
+        else setTimeout(()=>{if(mine===step)goPhoto(item);},950);   /* jumped straight to a photo: let the mosaic land first */
       }));
     }else panel(item);
     view.style.opacity=1;
@@ -273,23 +294,25 @@ function advanceBy(delta){
 }
 const next=()=>advanceBy(1),prev=()=>advanceBy(-1);
 function nextSvc(){
-  const c=TIMELINE[step],s=c.type==='service'?c.s+1:0;
+  const c=TIMELINE[step];
+  if(c.type==='section')return go(serviceStart[c.s]);       /* card -> its first service */
+  const s=c.type==='service'?c.s+1:0;
   if(s>=SERVICES.length){
     if(LOOP)return go(0);
     return go(CLOSING);
   }
-  go(serviceStart[s]);
+  go(entry[s]);
 }
 function prevSvc(){
-  const c=TIMELINE[step],s=c.type==='service'?c.s-1:SERVICES.length-1;
+  const c=TIMELINE[step],s=c.type==='service'||c.type==='section'?c.s-1:SERVICES.length-1;
   if(s<0){
     if(LOOP)return go(CLOSING);
     return go(0);
   }
-  go(serviceStart[s]);
+  go(entry[s]);
 }
-function reset(){clearTimeout(timer);const entryDelay=photoEntryDelay;photoEntryDelay=0;if(!playing)return;const c=TIMELINE[step];
-  timer=setTimeout(next,c.type==='service'&&c.f===null?T_OVERVIEW:c.type==='service'?T_PHOTO+entryDelay:4500);}
+function reset(){clearTimeout(timer);if(!playing)return;const c=TIMELINE[step];
+  timer=setTimeout(next,c.type==='service'&&c.f===null?T_OVERVIEW:c.type==='service'?T_PHOTO:c.type==='section'?3200:4500);}
 document.getElementById('zNext').onclick=next;document.getElementById('zPrev').onclick=prev;
 document.getElementById('nextStep').onclick=next;document.getElementById('prevStep').onclick=prev;
 document.getElementById('nextSvc').onclick=nextSvc;document.getElementById('prevSvc').onclick=prevSvc;
